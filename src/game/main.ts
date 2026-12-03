@@ -30,6 +30,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // Overlays
   const menuOverlay = document.getElementById('menu-overlay')!;
   const hudLayer = document.getElementById('hud-layer')!;
+  const mirrorBezel = document.querySelector<HTMLElement>('.gt-mirror-bezel')!;
   const countdownOverlay = document.getElementById('countdown-overlay')!;
   const countdownText = document.getElementById('countdown-text')!;
   const pauseOverlay = document.getElementById('pause-overlay')!;
@@ -51,6 +52,9 @@ window.addEventListener('DOMContentLoaded', () => {
   const tileStageVal = document.getElementById('tile-stage-val')!;
   const tileCar = document.getElementById('tile-car')!;
   const tileCarVal = document.getElementById('tile-car-val')!;
+  const tileCarImage = document.getElementById(
+    'tile-car-img',
+  ) as HTMLImageElement;
   const tileGrid = document.getElementById('tile-grid')!;
   const tileGridVal = document.getElementById('tile-grid-val')!;
   const tileOptions = document.getElementById('tile-options')!;
@@ -139,11 +143,16 @@ window.addEventListener('DOMContentLoaded', () => {
     heroStageSub.textContent = `${st.country} · ${st.surfaceLabel} · ${st.lengthLabel}`;
     tileStageVal.textContent = `${st.name} · ${engine.getDifficultyLabel()}`;
     tileCarVal.textContent = car.name;
+    if (tileCarImage.getAttribute('src') !== car.menuImage) {
+      tileCarImage.src = car.menuImage;
+    }
+    tileCarImage.alt = `Imagen del auto ${car.name}`;
     tileGridVal.textContent = `POSICIÓN P${engine.getStartingGridPos()} / 6`;
-    tileQualityVal.textContent =
-      engine.getQuality() === 'low'
-        ? 'Calidad: BAJA (Móvil)'
-        : 'Calidad: MEDIA';
+    const isLowQuality = engine.getQuality() === 'low';
+    tileQualityVal.textContent = isLowQuality
+      ? 'Móvil · hasta 60 FPS'
+      : 'Media · hasta 60 FPS';
+    mirrorBezel.classList.toggle('hidden', isLowQuality);
 
     const camLbl =
       engine.getCameraMode() === 'chase' ? 'Trasera' : '1ª Persona';

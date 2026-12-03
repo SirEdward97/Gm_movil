@@ -191,14 +191,14 @@ async function optimizeGlb(inputName, outputName, targetRatio) {
 
   await doc.transform(prune(), dedup());
 
-  // Preserve livery detail while keeping the two mobile car assets manageable.
+  // Preserve livery detail while keeping the five mobile car assets manageable.
   let webpCount = 0;
   for (const tex of root.listTextures()) {
     const img = tex.getImage();
     if (!img) continue;
     const isNorm = normalTextures.has(tex);
-    const maxDim = isNorm ? 512 : 1024;
-    const q = isNorm ? 84 : 88;
+    const maxDim = isNorm ? 512 : 1280;
+    const q = isNorm ? 86 : 92;
     const resized = resizeImageToWebp(
       img,
       tex.getMimeType() || 'image/png',

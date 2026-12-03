@@ -35,8 +35,8 @@
         </div>
         <div class="player-badge-row">
           <span class="lvl-ticket">59</span>
-          <span class="player-tag">[MONTAÑA] Piloto</span>
-          <span class="cr-dot">CR</span>
+          <span class="player-tag">[Edwar Granados] Piloto</span>
+          <span class="cr-dot">Co</span>
           <span id="menu-record-lbl" class="cr-val">SIN RÉCORD</span>
         </div>
       </div>
@@ -65,15 +65,14 @@
           </button>
 
           <!-- Col 1 Top: STAGE & DIFFICULTY -->
-          <button id="tile-stage" type="button" class="white-tile">
-            <span class="tile-heading">CIRCUITO / NIVEL</span>
-            <span id="tile-stage-val" class="tile-value">Monte Haruna · PRO</span>
-            <svg viewBox="0 0 80 54" class="tile-watermark">
-              <rect x="8" y="30" width="12" height="22" fill="#dcdfe5" />
-              <rect x="26" y="18" width="12" height="34" fill="#cfd4dc" />
-              <rect x="44" y="24" width="12" height="28" fill="#dcdfe5" />
-              <rect x="62" y="8" width="12" height="44" fill="#c2c8d2" />
-            </svg>
+          <button id="tile-stage" type="button" class="white-tile options-photo-tile">
+            <div class="options-art-bg">
+              <img src="niv.jpg" alt="Circuito y Nivel" class="options-bg-img stage-bg-img" />
+            </div>
+            <div class="options-tile-content">
+              <span class="tile-heading">CIRCUITO / NIVEL</span>
+              <span id="tile-stage-val" class="tile-value">Monte Haruna · PRO</span>
+            </div>
           </button>
 
           <!-- Parrilla de salida -->
@@ -94,35 +93,26 @@
             </div>
             <div class="options-tile-content">
               <span class="tile-heading">OPCIONES MÓVIL</span>
-              <span id="tile-quality-val" class="tile-value">Calidad: BAJA (60 FPS)</span>
+              <span id="tile-quality-val" class="tile-value">Móvil · hasta 60 FPS</span>
             </div>
           </button>
 
-          <!-- Col 1 Bottom: TUNING / CAR SELECT (.GLB) -->
-          <button id="tile-car" type="button" class="white-tile">
-            <span class="tile-heading">AUTOS (.GLB)</span>
-            <span id="tile-car-val" class="tile-value">911 GT3 Rennsport</span>
-            <svg viewBox="0 0 90 54" class="tile-watermark">
-              <path
-                d="M 12 48 A 34 34 0 0 1 78 48"
-                fill="none"
-                stroke="#d6dae2"
-                stroke-width="6"
-                stroke-dasharray="4 5"
+          <!-- Col 1 Bottom: TUNING / CAR SELECT (.GLB con foto dinámica) -->
+          <button id="tile-car" type="button" class="white-tile options-photo-tile">
+            <div class="options-art-bg">
+              <img
+                id="tile-car-img"
+                src="911.jpeg"
+                alt="Auto seleccionado"
+                class="options-bg-img car-bg-img"
               />
-              <line
-                x1="45"
-                y1="48"
-                x2="60"
-                y2="14"
-                stroke="#bfc5d0"
-                stroke-width="4"
-                stroke-linecap="round"
-              />
-            </svg>
+            </div>
+            <div class="options-tile-content">
+              <span class="tile-heading">AUTOS</span>
+              <span id="tile-car-val" class="tile-value">911 GT3 Rennsport</span>
+            </div>
           </button>
 
-          <!-- Col 3 Bottom: CAMERA & AUDIO -->
           <!-- Col 3 Bottom: CAMERA & AUDIO -->
           <button id="tile-cam-menu" type="button" class="white-tile options-photo-tile">
             <div class="options-art-bg">

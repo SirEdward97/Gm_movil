@@ -41,43 +41,104 @@ const MAP_CONFIGS = [
       !/bld|wall|rail|pillar|sidewalk/i.test(matName),
   },
   {
-    id: 'spa_francorchamps',
-    file: 'Spa francorchamps.glb',
-    scale: 0.963,
-    routeMode: 'spa_dijkstra',
-    routeShift: 0,
+    id: 'monte_carlo',
+    file: 'monte_carlo.glb',
+    scale: 0.001,
+    routeMode: 'dijkstra',
     routeWaypoints: [
-      [300, 950],
-      [500, 850],
-      [600, 650],
-      [450, 250],
-      [250, -200],
-      [100, -450],
-      [-150, -700],
-      [-400, -900],
-      [-480, -950],
-      [-360, -780],
-      [-250, -500],
-      [-200, -150],
-      [-230, 250],
-      [-450, 600],
-      [-560, 800],
-      [-450, 900],
-      [-250, 800],
-      [-50, 750],
-      [150, 850],
+      [-1150, 1000],
+      [-900, 990],
+      [-700, 850],
+      [-550, 600],
+      [-450, 400],
+      [-250, 350],
+      [-100, 180],
+      [80, -100],
+      [250, -450],
+      [400, -700],
+      [400, -1100],
+      [420, -1500],
+      [420, -1900],
+      [440, -2250],
     ],
-    sceneryRatio: 0.48,
+    sceneryRatio: 0.56,
     sceneryError: 0.012,
-    textureMaxDim: 768,
+    textureMaxDim: 512,
     alphaTextureMaxDim: 512,
     roadTextureMaxDim: 1024,
     textureQuality: 86,
     roadTextureQuality: 92,
-    isRoadDeck: (_nodeName, matName) =>
-      matName === 'asph.001' || matName === 'asph_new.001',
+    isRoadDeck: (_nodeName, matName) => /tarmac_monte/i.test(matName),
     isRoadVisual: (_nodeName, matName) =>
-      /asph|road|curb|kerb|line/i.test(matName),
+      /tarmac|asph|road|curb|kerb|line/i.test(matName),
+  },
+  {
+    id: 'lake_como',
+    file: 'Lake_como.glb',
+    scale: 1,
+    routeMode: 'dijkstra',
+    routeWaypoints: [
+      [-1150, -500],
+      [-800, -650],
+      [-400, -750],
+      [0, -780],
+      [400, -700],
+      [700, -520],
+      [650, -350],
+      [500, -220],
+      [300, -50],
+      [0, 0],
+      [-350, -180],
+      [-750, -180],
+      [-1050, -300],
+    ],
+    sceneryRatio: 0.6,
+    sceneryError: 0.012,
+    textureMaxDim: 512,
+    alphaTextureMaxDim: 512,
+    roadTextureMaxDim: 1024,
+    textureQuality: 86,
+    roadTextureQuality: 92,
+    isRoadDeck: (nodeName, matName) =>
+      /^Road_road/i.test(nodeName) &&
+      /^(?:rood(?:1a|2[a-c]?)?|roud2e)$/i.test(matName),
+    isRoadVisual: (nodeName, matName) =>
+      /^Road_road/i.test(nodeName) ||
+      /rood|start-final/i.test(matName),
+  },
+  {
+    id: 'laguna_seca',
+    file: 'lagunaseca.glb',
+    scale: 180,
+    routeMode: 'dijkstra',
+    routeWaypoints: [
+      [-100, 875],
+      [-180, 850],
+      [-250, 600],
+      [-420, 400],
+      [-600, 300],
+      [-620, 0],
+      [-550, -250],
+      [-350, -500],
+      [-180, -850],
+      [20, -700],
+      [220, -500],
+    ],
+    sceneryRatio: 0.46,
+    sceneryError: 0.012,
+    sectorGridN: 1,
+    textureMaxDim: 512,
+    alphaTextureMaxDim: 512,
+    roadTextureMaxDim: 1024,
+    textureQuality: 86,
+    roadTextureQuality: 92,
+    isRoadDeck: (nodeName, _matName) =>
+      /^gnd_road_track_\d+_/i.test(nodeName) &&
+      !/pit|runoff|dark_patch/i.test(nodeName),
+    isRoadVisual: (nodeName, matName) =>
+      /gnd_road_track|gnd_conrete|geo_outside_road|asphalt|road_base/i.test(
+        `${nodeName} ${matName}`,
+      ),
   },
   {
     id: 'letonia',
@@ -591,7 +652,7 @@ function extractAlpsDijkstraLoop(root, scale) {
   return controlPts;
 }
 
-function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
+function extractDijkstraLoop(roadDeckTris, routeWaypoints) {
   const tris = roadDeckTris.map(t => {
     const verts = [
       new THREE.Vector3(t.ax, t.ay, t.az),
@@ -655,7 +716,7 @@ function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
     }
   }
   if (mainComponent.length === 0) {
-    throw new Error('Spa-Francorchamps has no connected asphalt road mesh.');
+    throw new Error('Map has no connected asphalt road mesh.');
   }
 
   const mainSet = new Set(mainComponent);
@@ -667,7 +728,7 @@ function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
     }
   }
   if (boundaryPoints.length === 0) {
-    throw new Error('Could not find the Spa-Francorchamps road boundaries.');
+    throw new Error('Could not find the map road boundaries.');
   }
 
   const clearance = new Float32Array(tris.length);
@@ -675,7 +736,7 @@ function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
     const center = tris[index].center;
     let minDistanceSq = Infinity;
     for (const boundary of boundaryPoints) {
-      if (Math.abs(center.y - boundary.y) > 6 * scale) continue;
+      if (Math.abs(center.y - boundary.y) > 6) continue;
       const dx = center.x - boundary.x;
       const dz = center.z - boundary.z;
       minDistanceSq = Math.min(minDistanceSq, dx * dx + dz * dz);
@@ -685,15 +746,15 @@ function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
   }
 
   function closestTri(x, z) {
-    const targetX = x * scale;
-    const targetZ = z * scale;
+    const targetX = x;
+    const targetZ = z;
     let bestIndex = -1;
     let bestDistance = Infinity;
     for (const index of mainComponent) {
       const tri = tris[index];
       const distance =
         Math.hypot(tri.center.x - targetX, tri.center.z - targetZ) -
-        Math.min(8 * scale, clearance[index]) * 0.5;
+        Math.min(8, clearance[index]) * 0.5;
       if (distance < bestDistance) {
         bestDistance = distance;
         bestIndex = index;
@@ -765,14 +826,10 @@ function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
           tris[next].center,
         );
         const localClearance = Math.max(
-          1.2 * scale,
-          Math.min(
-            10 * scale,
-            (clearance[current.index] + clearance[next]) * 0.5,
-          ),
+          1.2,
+          Math.min(10, (clearance[current.index] + clearance[next]) * 0.5),
         );
-        const weight =
-          distance * (1 + (28 * scale * scale) / (localClearance ** 2));
+        const weight = distance * (1 + 28 / localClearance ** 2);
         const candidate = current.cost + weight;
         if (candidate < distances[next]) {
           distances[next] = candidate;
@@ -782,7 +839,7 @@ function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
       }
     }
     if (!reached) {
-      throw new Error('Could not connect Spa-Francorchamps route waypoints.');
+      throw new Error('Could not connect map route waypoints.');
     }
 
     const routePath = [];
@@ -794,7 +851,7 @@ function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
 
   const waypoints = routeWaypoints.map(([x, z]) => closestTri(x, z));
   if (waypoints.some(index => index < 0)) {
-    throw new Error('Could not place Spa-Francorchamps route waypoints.');
+    throw new Error('Could not place map route waypoints.');
   }
   const rawLoop = [];
   for (let i = 0; i < waypoints.length; i++) {
@@ -804,28 +861,8 @@ function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
     }
   }
 
-  const pruned = [];
-  for (const index of rawLoop) {
-    let repeatedAt = -1;
-    const searchStart = Math.max(0, pruned.length - 300);
-    for (let i = pruned.length - 1; i >= searchStart; i--) {
-      if (pruned[i] === index) {
-        repeatedAt = i;
-        break;
-      }
-    }
-    if (repeatedAt >= 0) {
-      pruned.length = repeatedAt + 1;
-    } else {
-      pruned.push(index);
-    }
-  }
-  while (pruned.length > 10 && pruned[0] === pruned[pruned.length - 1]) {
-    pruned.pop();
-  }
-
   const controlPoints = [];
-  for (const index of pruned) {
+  for (const index of rawLoop) {
     const point = tris[index].center;
     if (
       controlPoints.length === 0 ||
@@ -841,7 +878,7 @@ function extractSpaDijkstraLoop(roadDeckTris, scale, routeWaypoints) {
     controlPoints.pop();
   }
   if (controlPoints.length < 4) {
-    throw new Error('Spa-Francorchamps route extraction produced too few points.');
+    throw new Error('Map route extraction produced too few points.');
   }
   return controlPoints;
 }
@@ -1019,9 +1056,8 @@ function buildPlayableTrackSamples(
   const smoothHR = smoothCyclicArray(halfRightArr, 5);
   const smoothCS = smoothCyclicArray(crossSlopeArr, 8);
 
-  const usableCount = n - 12;
   const finalSamples = [];
-  for (let i = 0; i < usableCount; i++) {
+  for (let i = 0; i < n; i++) {
     finalSamples.push({
       x: smoothX[i],
       y: smoothY[i],
@@ -1049,10 +1085,9 @@ async function processMap(cfg) {
   const rawLoop =
     cfg.routeMode === 'center_route'
       ? extractCenterRouteLoop(srcRoot, cfg.scale, cfg.routeShift)
-      : cfg.routeMode === 'spa_dijkstra'
-        ? extractSpaDijkstraLoop(
+      : cfg.routeMode === 'dijkstra'
+        ? extractDijkstraLoop(
             roadDeckTris,
-            cfg.scale,
             cfg.routeWaypoints,
           )
         : extractAlpsDijkstraLoop(srcRoot, cfg.scale);
@@ -1081,6 +1116,13 @@ async function processMap(cfg) {
       );
     }
   }
+  const first = trackSamples[0];
+  const last = trackSamples[trackSamples.length - 1];
+  totalArcLen += Math.hypot(
+    first.x - last.x,
+    first.y - last.y,
+    first.z - last.z,
+  );
 
   // 2. Build HD WebP mobile-optimized GLB grouped into 3x3 spatial sectors
   const outDoc = new Document();
@@ -1294,7 +1336,7 @@ async function processMap(cfg) {
     }
   }
 
-  const GRID_N = 3;
+  const GRID_N = cfg.sectorGridN || 3;
   const spanX = Math.max(1, gMaxX - gMinX);
   const spanZ = Math.max(1, gMaxZ - gMinZ);
   const buckets = new Map();

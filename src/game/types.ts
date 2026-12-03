@@ -8,7 +8,12 @@ export type GamePhase = 'menu' | 'countdown' | 'racing' | 'paused' | 'finished';
 
 export type GlbCarId = 'pors' | 'rex' | 'ferrari' | 'mustang' | 'redbull';
 
-export type GlbMapId = 'monaco' | 'spa_francorchamps' | 'letonia';
+export type GlbMapId =
+  | 'monaco'
+  | 'monte_carlo'
+  | 'lake_como'
+  | 'laguna_seca'
+  | 'letonia';
 
 export type StageId = GlbMapId | 'japan' | 'sardinia' | 'andes';
 
@@ -26,6 +31,7 @@ export interface CarSpec {
   glbKey?: GlbCarId;
   name: string;
   fullTitle: string;
+  menuImage: string;
   classTag: string;
   piRating: number;
   subtitle: string;

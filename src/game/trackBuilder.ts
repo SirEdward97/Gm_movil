@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getMapMeta } from './mapLoader';
+import { getMapMeta, RoadHeightSampler } from './mapLoader';
 import {
   HayBaleCollider,
   QualityLevel,
@@ -15,6 +15,7 @@ export interface BuiltTrack {
   roadSurfaceOffset: number;
   salidaIdx: number;
   metaIdx: number;
+  visualHeightSampler?: RoadHeightSampler;
   samples: TrackSample[];
   totalLength: number;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -148,15 +149,18 @@ function createClosestFinder(samples: TrackSample[]) {
     let bestDistSq = Infinity;
 
     if (hintIndex !== undefined) {
-      const lo = Math.max(0, hintIndex - 68);
-      const hi = Math.min(samples.length - 1, hintIndex + 68);
-      for (let i = lo; i <= hi; i++) {
+      const radius = Math.min(68, Math.floor((samples.length - 1) / 2));
+      for (let offset = -radius; offset <= radius; offset++) {
+        const i = (hintIndex + offset + samples.length) % samples.length;
         const s = samples[i];
         const dx = x - s.x;
         const dz = z - s.z;
         const dSq = dx * dx + dz * dz;
-        if (dSq < bestScore) {
-          bestScore = dSq;
+        const dyPen =
+          hintY !== undefined ? (hintY - s.y) * (hintY - s.y) * 10 : 0;
+        const score = dSq + dyPen;
+        if (score < bestScore) {
+          bestScore = score;
           bestDistSq = dSq;
           bestIdx = i;
         }
@@ -202,35 +206,37 @@ function createClosestFinder(samples: TrackSample[]) {
     let chosenDistSq = bestDistSq;
     let chosenIdx = bestIdx;
 
-    if (bestIdx > 0) {
+    const previousIdx = (bestIdx - 1 + samples.length) % samples.length;
+    const nextIdx = (bestIdx + 1) % samples.length;
+    if (samples.length > 1) {
       const prevProj = projectOnSegmentXZ(
         x,
         z,
-        samples[bestIdx - 1],
+        samples[previousIdx],
         samples[bestIdx],
       );
       if (prevProj.distSq <= chosenDistSq) {
         chosenDistSq = prevProj.distSq;
-        chosenA = samples[bestIdx - 1];
+        chosenA = samples[previousIdx];
         chosenB = samples[bestIdx];
         chosenT = prevProj.t;
-        chosenIdx = prevProj.t >= 0.5 ? bestIdx : bestIdx - 1;
+        chosenIdx = prevProj.t >= 0.5 ? bestIdx : previousIdx;
       }
     }
 
-    if (bestIdx < samples.length - 1) {
+    if (samples.length > 1) {
       const nextProj = projectOnSegmentXZ(
         x,
         z,
         samples[bestIdx],
-        samples[bestIdx + 1],
+        samples[nextIdx],
       );
       if (nextProj.distSq < chosenDistSq) {
         chosenDistSq = nextProj.distSq;
         chosenA = samples[bestIdx];
-        chosenB = samples[bestIdx + 1];
+        chosenB = samples[nextIdx];
         chosenT = nextProj.t;
-        chosenIdx = nextProj.t >= 0.5 ? bestIdx + 1 : bestIdx;
+        chosenIdx = nextProj.t >= 0.5 ? nextIdx : bestIdx;
       }
     }
 
@@ -342,6 +348,11 @@ function buildGlbBackedTrack(stage: StageDefinition): BuiltTrack | null {
     );
     arcLens[i] = cumLen;
   }
+  cumLen += Math.hypot(
+    rawPts[0].x - rawPts[count - 1].x,
+    rawPts[0].y - rawPts[count - 1].y,
+    rawPts[0].z - rawPts[count - 1].z,
+  );
   const totalLength = Math.max(1, cumLen);
 
   let trackMinX = Infinity;
@@ -351,8 +362,8 @@ function buildGlbBackedTrack(stage: StageDefinition): BuiltTrack | null {
 
   for (let i = 0; i < count; i++) {
     const p = rawPts[i];
-    const prev = rawPts[Math.max(0, i - 1)];
-    const next = rawPts[Math.min(count - 1, i + 1)];
+    const prev = rawPts[(i - 1 + count) % count];
+    const next = rawPts[(i + 1) % count];
     const dx = next.x - prev.x;
     const dy = next.y - prev.y;
     const dz = next.z - prev.z;
@@ -366,9 +377,9 @@ function buildGlbBackedTrack(stage: StageDefinition): BuiltTrack | null {
     const nz = tx / hLen;
 
     let curvature = 0;
-    if (i > 1 && i < count - 2) {
-      const p0 = rawPts[i - 2];
-      const p2 = rawPts[i + 2];
+    if (count > 4) {
+      const p0 = rawPts[(i - 2 + count) % count];
+      const p2 = rawPts[(i + 2) % count];
       const v1x = p.x - p0.x;
       const v1z = p.z - p0.z;
       const v2x = p2.x - p.x;

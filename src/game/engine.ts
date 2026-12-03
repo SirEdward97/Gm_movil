@@ -73,7 +73,7 @@ export class RallyGameEngine {
   private carIndex = 0;
   private startingGridPos = 4; // P4 of 6 default
   private difficultyIdx = 1; // 0: Club, 1: Pro, 2: Leyenda
-  private quality: QualityLevel = 'medium'; // High-definition mobile default!
+  private quality: QualityLevel = 'low';
   private maxAnisotropy = 8;
 
   private stage: StageDefinition = STAGES[0];
@@ -156,10 +156,9 @@ export class RallyGameEngine {
       antialias: true, // Hardware tile-MSAA for crisp car & road edges on mobile
       powerPreference: 'high-performance',
     });
-    const initialDpr = Math.min(window.devicePixelRatio || 1, 2.0);
-    this.renderer.setPixelRatio(initialDpr);
+    this.renderer.setPixelRatio(this.pixelRatioForQuality());
     this.renderer.setSize(container.clientWidth, container.clientHeight);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
@@ -182,7 +181,7 @@ export class RallyGameEngine {
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xfff3de, 1.92);
-    this.sunLight.castShadow = true;
+    this.sunLight.castShadow = this.quality === 'medium';
     this.sunLight.shadow.mapSize.width = 1024;
     this.sunLight.shadow.mapSize.height = 1024;
     this.sunLight.shadow.bias = -0.0004;
@@ -318,13 +317,14 @@ export class RallyGameEngine {
     return this.quality;
   }
 
+  private pixelRatioForQuality(): number {
+    const dpr = window.devicePixelRatio || 1;
+    return this.quality === 'low' ? Math.min(dpr, 1.1) : Math.min(dpr, 1.5);
+  }
+
   public toggleQuality(): QualityLevel {
     this.quality = this.quality === 'low' ? 'medium' : 'low';
-    const dpr =
-      this.quality === 'low'
-        ? Math.min(window.devicePixelRatio || 1, 1.45)
-        : Math.min(window.devicePixelRatio || 1, 2.0);
-    this.renderer.setPixelRatio(dpr);
+    this.renderer.setPixelRatio(this.pixelRatioForQuality());
     this.renderer.shadowMap.enabled = this.quality === 'medium';
     this.sunLight.castShadow = this.quality === 'medium';
 
@@ -453,10 +453,13 @@ export class RallyGameEngine {
     this.rivals = [];
     this.effects.clear();
 
-    const fogDensity =
+    let fogDensity =
       this.quality === 'low'
         ? (this.stage.fogDensityLow ?? 0.0062)
         : (this.stage.fogDensityMed ?? 0.0048);
+    if (this.quality === 'low' && this.stage.glbMapKey) {
+      fogDensity = Math.max(fogDensity, 0.0031);
+    }
 
     this.scene.background = new THREE.Color(this.stage.colors.skyBottom);
     this.scene.fog = new THREE.FogExp2(this.stage.colors.fog, fogDensity);
@@ -465,7 +468,11 @@ export class RallyGameEngine {
     this.sunLight.color.setHex(this.stage.colors.sunLight);
 
     const baseFar = this.stage.cameraFar ?? 340;
-    this.camera.far = this.quality === 'low' ? baseFar * 0.88 : baseFar;
+    let far = this.quality === 'low' ? baseFar * 0.82 : baseFar;
+    if (this.quality === 'low' && this.stage.glbMapKey) {
+      far = Math.min(far, 480);
+    }
+    this.camera.far = far;
     this.camera.updateProjectionMatrix();
 
     this.mirrorCamera.far = this.quality === 'low' ? 78 : 130;
@@ -751,6 +758,7 @@ export class RallyGameEngine {
 
   private loop = (now: number) => {
     this.rafId = requestAnimationFrame(this.loop);
+    if (now - this.lastFrameTime < 1000 / 60) return;
     const rawDt = (now - this.lastFrameTime) / 1000;
     this.lastFrameTime = now;
     const dt = Math.min(rawDt, 0.05);
@@ -770,7 +778,8 @@ export class RallyGameEngine {
     // Live GT7 Rear-View Mirror at top-center during race/countdown!
     if (
       (this.phase === 'racing' || this.phase === 'countdown') &&
-      this.carRig
+      this.carRig &&
+      this.quality === 'medium'
     ) {
       const mw = Math.round(w * 0.3);
       const mh = Math.round(h * 0.105);
@@ -1258,42 +1267,7 @@ export class RallyGameEngine {
     this.px += this.vx * dt;
     this.pz += this.vz * dt;
 
-    if (track.isGlbMap) {
-      // Smooth motorsport guardrail barrier slide along exact GLB street/bridge edges!
-      const updated = track.findClosestSample(
-        this.px,
-        this.pz,
-        this.lastSampleIdx,
-        this.py,
-      );
-      this.lastSampleIdx = updated.index;
-      if (updated.index > this.maxSampleIdx) {
-        this.maxSampleIdx = updated.index;
-      }
-      const limL = Math.max(4.2, updated.sample.halfLeft - 0.72);
-      const limR = Math.max(4.2, updated.sample.halfRight - 0.72);
-
-      if (updated.lateral < -limL || updated.lateral > limR) {
-        const clampedLat = Math.max(-limL, Math.min(limR, updated.lateral));
-        const s = updated.sample;
-        this.px = s.x + s.nx * clampedLat;
-        this.pz = s.z + s.nz * clampedLat;
-
-        const wallSign = updated.lateral > 0 ? 1 : -1;
-        const vn = (this.vx * s.nx + this.vz * s.nz) * wallSign;
-        if (vn > 0) {
-          this.vx -= s.nx * wallSign * vn * 1.18;
-          this.vz -= s.nz * wallSign * vn * 1.18;
-          this.vx *= 0.94;
-          this.vz *= 0.94;
-          if (vn > 3.8 && this.wallBumpCooldown <= 0) {
-            this.wallBumpCooldown = 0.22;
-            this.camShake = Math.max(this.camShake, Math.min(0.24, vn * 0.02));
-            this.audio.playBump();
-          }
-        }
-      }
-    } else if (lateralDist > roadHalf + 22) {
+    if (!track.isGlbMap && lateralDist > roadHalf + 22) {
       const sign = Math.sign(nearest.lateral);
       const maxLat = roadHalf + 22;
       this.px = nearest.sample.x + nearest.sample.nx * sign * maxLat;
@@ -1371,6 +1345,42 @@ export class RallyGameEngine {
           this.vz *= 0.65;
           this.camShake = Math.max(this.camShake, 0.3);
           this.audio.playBump();
+        }
+      }
+    }
+
+    if (track.isGlbMap) {
+      const updated = track.findClosestSample(
+        this.px,
+        this.pz,
+        this.lastSampleIdx,
+        this.py,
+      );
+      this.lastSampleIdx = updated.index;
+      if (updated.index > this.maxSampleIdx) {
+        this.maxSampleIdx = updated.index;
+      }
+
+      const limL = Math.max(4.2, updated.sample.halfLeft - 0.72);
+      const limR = Math.max(4.2, updated.sample.halfRight - 0.72);
+      if (updated.lateral < -limL || updated.lateral > limR) {
+        const clampedLat = Math.max(-limL, Math.min(limR, updated.lateral));
+        const s = updated.sample;
+        this.px = s.x + s.nx * clampedLat;
+        this.pz = s.z + s.nz * clampedLat;
+
+        const wallSign = updated.lateral > 0 ? 1 : -1;
+        const vn = (this.vx * s.nx + this.vz * s.nz) * wallSign;
+        if (vn > 0) {
+          this.vx -= s.nx * wallSign * vn * 1.18;
+          this.vz -= s.nz * wallSign * vn * 1.18;
+          this.vx *= 0.94;
+          this.vz *= 0.94;
+          if (vn > 3.8 && this.wallBumpCooldown <= 0) {
+            this.wallBumpCooldown = 0.22;
+            this.camShake = Math.max(this.camShake, Math.min(0.24, vn * 0.02));
+            this.audio.playBump();
+          }
         }
       }
     }

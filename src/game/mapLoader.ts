@@ -15,7 +15,6 @@ interface CachedMapEntry {
   lastUsed: number;
 }
 
-// Keep at most 2 heavy 3D worlds in mobile GPU VRAM simultaneously to prevent OOM
 const MAX_CACHED_MAPS = 2;
 const mapCache = new Map<GlbMapId, CachedMapEntry>();
 const inflightLoads = new Map<GlbMapId, Promise<THREE.Group>>();
@@ -114,6 +113,135 @@ function evictOldestIfNeeded(keepId: GlbMapId) {
   }
 }
 
+const SPLIT_CELL = 200;
+
+function shrinkTexture(tex: THREE.Texture, maxDim: number) {
+  const img = tex.image as CanvasImageSource & {
+    width?: number;
+    height?: number;
+  };
+  const w = img?.width || 0;
+  const h = img?.height || 0;
+  if (w <= maxDim && h <= maxDim) return;
+  if (typeof document === 'undefined') return;
+  const scale = maxDim / Math.max(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  tex.image = canvas;
+  tex.needsUpdate = true;
+}
+
+function splitOversizedMeshes(root: THREE.Object3D) {
+  const meshes: THREE.Mesh[] = [];
+  root.traverse(obj => {
+    if ((obj as THREE.Mesh).isMesh) meshes.push(obj as THREE.Mesh);
+  });
+
+  for (const mesh of meshes) {
+    if (Array.isArray(mesh.material)) continue;
+    const geo = mesh.geometry;
+    if (!geo || geo.groups.length > 1) continue;
+    const pos = geo.getAttribute('position');
+    if (!pos) continue;
+    geo.computeBoundingBox();
+    const box = geo.boundingBox;
+    if (!box) continue;
+    const spanX = box.max.x - box.min.x;
+    const spanZ = box.max.z - box.min.z;
+    if (spanX < SPLIT_CELL * 1.5 && spanZ < SPLIT_CELL * 1.5) continue;
+
+    const index = geo.getIndex();
+    const triCount = index ? index.count / 3 : pos.count / 3;
+    if (triCount < 300) continue;
+
+    const normal = geo.getAttribute('normal');
+    const uv = geo.getAttribute('uv');
+    const buckets = new Map<number, number[]>();
+    for (let t = 0; t < triCount; t++) {
+      const i0 = index ? index.getX(t * 3) : t * 3;
+      const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+      const cx = (pos.getX(i0) + pos.getX(i1) + pos.getX(i2)) / 3;
+      const cz = (pos.getZ(i0) + pos.getZ(i1) + pos.getZ(i2)) / 3;
+      const key =
+        ((Math.floor(cx / SPLIT_CELL) + 8192) << 16) ^
+        (Math.floor(cz / SPLIT_CELL) + 8192);
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = [];
+        buckets.set(key, bucket);
+      }
+      bucket.push(i0, i1, i2);
+    }
+    if (buckets.size < 2) continue;
+
+    const parent = mesh.parent;
+    if (!parent) continue;
+    mesh.updateMatrix();
+    const remap = new Int32Array(pos.count);
+    remap.fill(-1);
+    const used: number[] = [];
+
+    for (const tris of buckets.values()) {
+      const positions: number[] = [];
+      const normals: number[] = [];
+      const uvs: number[] = [];
+      const indices: number[] = [];
+      const mapV = (vi: number) => {
+        let mapped = remap[vi];
+        if (mapped !== -1) return mapped;
+        mapped = positions.length / 3;
+        remap[vi] = mapped;
+        used.push(vi);
+        positions.push(pos.getX(vi), pos.getY(vi), pos.getZ(vi));
+        if (normal) {
+          normals.push(normal.getX(vi), normal.getY(vi), normal.getZ(vi));
+        }
+        if (uv) uvs.push(uv.getX(vi), uv.getY(vi));
+        return mapped;
+      };
+      for (let i = 0; i < tris.length; i += 3) {
+        indices.push(mapV(tris[i]), mapV(tris[i + 1]), mapV(tris[i + 2]));
+      }
+      for (let i = 0; i < used.length; i++) remap[used[i]] = -1;
+      used.length = 0;
+
+      const chunkGeo = new THREE.BufferGeometry();
+      chunkGeo.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(positions, 3),
+      );
+      if (normal) {
+        chunkGeo.setAttribute(
+          'normal',
+          new THREE.Float32BufferAttribute(normals, 3),
+        );
+      }
+      if (uv) {
+        chunkGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      }
+      chunkGeo.setIndex(indices);
+      chunkGeo.computeBoundingSphere();
+
+      const chunk = new THREE.Mesh(chunkGeo, mesh.material);
+      chunk.name = mesh.name;
+      chunk.castShadow = false;
+      chunk.receiveShadow = mesh.receiveShadow;
+      chunk.frustumCulled = true;
+      chunk.matrix.copy(mesh.matrix);
+      chunk.matrixAutoUpdate = false;
+      parent.add(chunk);
+    }
+
+    parent.remove(mesh);
+    geo.dispose();
+  }
+}
+
 function optimizeSceneForMobile(
   scene: THREE.Group,
   quality: QualityLevel,
@@ -122,8 +250,10 @@ function optimizeSceneForMobile(
   const convertedMats = new Map<THREE.Material, THREE.MeshLambertMaterial>();
   const aniso =
     quality === 'low'
-      ? Math.min(maxAnisotropy, 8)
-      : Math.min(maxAnisotropy, 16);
+      ? Math.min(maxAnisotropy, 4)
+      : Math.min(maxAnisotropy, 8);
+  const roadTextures = new Set<THREE.Texture>();
+  const sceneryTextures = new Set<THREE.Texture>();
 
   scene.updateMatrixWorld(true);
 
@@ -136,8 +266,10 @@ function optimizeSceneForMobile(
       mesh.frustumCulled = true;
       mesh.castShadow = false;
       mesh.receiveShadow = quality === 'medium';
+      const isRoad = /_road$/.test(mesh.name || '');
 
       if (mesh.geometry) {
+        mesh.geometry.deleteAttribute('tangent');
         mesh.geometry.computeBoundingSphere();
         mesh.geometry.computeBoundingBox();
       }
@@ -151,6 +283,7 @@ function optimizeSceneForMobile(
             std.map.anisotropy = aniso;
             std.map.minFilter = THREE.LinearMipmapLinearFilter;
             std.map.magFilter = THREE.LinearFilter;
+            std.map.generateMipmaps = true;
             std.map.needsUpdate = true;
           }
           const lambert = new THREE.MeshLambertMaterial({
@@ -174,9 +307,25 @@ function optimizeSceneForMobile(
       } else if (mesh.material) {
         mesh.material = convertSingle(mesh.material);
       }
+
+      const mats = Array.isArray(mesh.material)
+        ? mesh.material
+        : [mesh.material];
+      for (const mat of mats) {
+        const map = (mat as THREE.MeshLambertMaterial | null)?.map;
+        if (map) (isRoad ? roadTextures : sceneryTextures).add(map);
+      }
     }
   });
 
+  const sceneryMax = quality === 'low' ? 384 : 512;
+  const roadMax = quality === 'low' ? 640 : 1024;
+  for (const tex of sceneryTextures) {
+    if (!roadTextures.has(tex)) shrinkTexture(tex, sceneryMax);
+  }
+  for (const tex of roadTextures) shrinkTexture(tex, roadMax);
+
+  splitOversizedMeshes(scene);
   return scene;
 }
 
@@ -187,8 +336,8 @@ export function applyMapQualitySettings(
 ) {
   const isMed = quality === 'medium';
   const aniso = isMed
-    ? Math.min(maxAnisotropy, 16)
-    : Math.min(maxAnisotropy, 8);
+    ? Math.min(maxAnisotropy, 8)
+    : Math.min(maxAnisotropy, 4);
   group.traverse(obj => {
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
@@ -212,13 +361,10 @@ export function loadGlbMapGroup(
   quality: QualityLevel,
   maxAnisotropy = 8,
 ): Promise<THREE.Group> {
-  const mapQuality = mapId === 'spa_francorchamps' ? 'low' : quality;
-  const mapAnisotropy =
-    mapId === 'spa_francorchamps' ? Math.min(maxAnisotropy, 4) : maxAnisotropy;
   const cached = mapCache.get(mapId);
   if (cached) {
     cached.lastUsed = performance.now();
-    applyMapQualitySettings(cached.group, mapQuality, mapAnisotropy);
+    applyMapQualitySettings(cached.group, quality, maxAnisotropy);
     return Promise.resolve(cached.group);
   }
 
@@ -232,17 +378,17 @@ export function loadGlbMapGroup(
       const loader = new GLTFLoader();
       const gltf = await loader.parseAsync(buf, '');
       evictOldestIfNeeded(mapId);
-      const optimized = optimizeSceneForMobile(
+      const group = optimizeSceneForMobile(
         gltf.scene,
-        mapQuality,
-        mapAnisotropy,
+        quality,
+        maxAnisotropy,
       );
       mapCache.set(mapId, {
         id: mapId,
-        group: optimized,
+        group,
         lastUsed: performance.now(),
       });
-      return optimized;
+      return group;
     } finally {
       inflightLoads.delete(mapId);
     }
