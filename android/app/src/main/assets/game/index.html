@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Operación Montaña GT</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="canvas-host"></div>
+
+    <!-- FORZA-STYLE BENTO TILE MENU (Image 2) -->
+    <div id="menu-overlay" class="menu-overlay">
+      <!-- Video animado de fondo para el menú principal -->
+      <video
+        id="menu-bg-video"
+        class="menu-bg-video"
+        src="menu.mp4"
+        autoplay
+        loop
+        muted
+        playsinline
+      ></video>
+
+      <div class="forza-topbar">
+        <div class="car-badge-row">
+          <span id="menu-car-class" class="car-class-pill">R1</span>
+          <span id="menu-car-pi" class="car-pi-pill">935</span>
+          <span id="menu-car-title" class="car-full-name"
+            >2023 PORSCHE 911 GT3 R RENNSPORT</span
+          >
+        </div>
+        <div class="player-badge-row">
+          <span class="lvl-ticket">59</span>
+          <span class="player-tag">[MONTAÑA] Piloto</span>
+          <span class="cr-dot">CR</span>
+          <span id="menu-record-lbl" class="cr-val">SIN RÉCORD</span>
+        </div>
+      </div>
+
+      <div class="bento-wrapper">
+        <div class="bento-header-bar">
+          <div id="menu-event-banner" class="event-yellow-tag">
+            MONACO STREET GRAND PRIX
+          </div>
+          <div id="map-quick-strip" class="map-quick-strip"></div>
+        </div>
+
+        <div class="bento-grid">
+          <!-- Hero Left Card: START RACE EVENT -->
+          <button id="tile-start" type="button" class="hero-start-tile">
+            <div class="hero-art-bg">
+              <img src="back.jpg" alt="Iniciar Evento" class="hero-bg-img" />
+            </div>
+            <div class="hero-tile-content">
+              <span class="hero-tile-title">INICIAR EVENTO</span>
+              <span id="hero-stage-sub" class="hero-tile-sub"
+                >JAPÓN · ASFALTO · 1.25 KM</span
+              >
+            </div>
+            <div class="hero-orange-bar"></div>
+          </button>
+
+          <!-- Col 1 Top: STAGE & DIFFICULTY -->
+          <button id="tile-stage" type="button" class="white-tile">
+            <span class="tile-heading">CIRCUITO / NIVEL</span>
+            <span id="tile-stage-val" class="tile-value">Monte Haruna · PRO</span>
+            <svg viewBox="0 0 80 54" class="tile-watermark">
+              <rect x="8" y="30" width="12" height="22" fill="#dcdfe5" />
+              <rect x="26" y="18" width="12" height="34" fill="#cfd4dc" />
+              <rect x="44" y="24" width="12" height="28" fill="#dcdfe5" />
+              <rect x="62" y="8" width="12" height="44" fill="#c2c8d2" />
+            </svg>
+          </button>
+
+          <!-- Parrilla de salida -->
+          <button id="tile-grid" type="button" class="grid-tall-tile">
+            <div class="grid-art-bg">
+              <img src="salida.jpg" alt="Parrilla de salida" class="grid-bg-img" />
+            </div>
+            <div class="grid-tile-content">
+              <span class="grid-tile-heading">PARRILLA DE<br />SALIDA</span>
+              <span id="tile-grid-val" class="grid-pos-tag">POSICIÓN P4 / 6</span>
+            </div>
+          </button>
+
+          <!-- Col 3 Top: MOBILE QUALITY OPTIONS (con fondo conf.jpg) -->
+          <button id="tile-options" type="button" class="white-tile options-photo-tile">
+            <div class="options-art-bg">
+              <img src="conf.jpg" alt="Opciones Móvil" class="options-bg-img" />
+            </div>
+            <div class="options-tile-content">
+              <span class="tile-heading">OPCIONES MÓVIL</span>
+              <span id="tile-quality-val" class="tile-value">Calidad: BAJA (60 FPS)</span>
+            </div>
+          </button>
+
+          <!-- Col 1 Bottom: TUNING / CAR SELECT (.GLB) -->
+          <button id="tile-car" type="button" class="white-tile">
+            <span class="tile-heading">AUTOS (.GLB)</span>
+            <span id="tile-car-val" class="tile-value">911 GT3 Rennsport</span>
+            <svg viewBox="0 0 90 54" class="tile-watermark">
+              <path
+                d="M 12 48 A 34 34 0 0 1 78 48"
+                fill="none"
+                stroke="#d6dae2"
+                stroke-width="6"
+                stroke-dasharray="4 5"
+              />
+              <line
+                x1="45"
+                y1="48"
+                x2="60"
+                y2="14"
+                stroke="#bfc5d0"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+
+          <!-- Col 3 Bottom: CAMERA & AUDIO -->
+          <!-- Col 3 Bottom: CAMERA & AUDIO -->
+          <button id="tile-cam-menu" type="button" class="white-tile options-photo-tile">
+            <div class="options-art-bg">
+              <img src="pits.jpg" alt="Vista y Sonido" class="options-bg-img cam-bg-img" />
+            </div>
+            <div class="options-tile-content">
+              <span class="tile-heading">VISTA Y SONIDO</span>
+              <span id="tile-cam-val" class="tile-value">Trasera · Audio ON</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="forza-footer">
+        <span class="a-btn-badge">A</span>
+        <span class="footer-select-lbl">Seleccionar · Toca las tarjetas para configurar</span>
+      </div>
+    </div>
+
+    <!-- GT7 / MOTORSPORT IN-GAME HUD (Image 1) -->
+    <div id="hud-layer" class="hud-layer hidden">
+      <!-- Top-Left: Position, Sector/Time & Live Leaderboard -->
+      <div class="gt-topleft">
+        <div class="gt-pos-header">
+          <div class="gt-pos-box">
+            <span id="hud-pos" class="gt-pos-num">4</span>
+            <span class="gt-pos-total">/6</span>
+          </div>
+          <div class="gt-meta-col">
+            <span class="gt-meta-lbl">TIEMPO</span>
+            <span id="hud-time" class="gt-meta-val">00:00.000</span>
+          </div>
+          <div class="gt-meta-col">
+            <span class="gt-meta-lbl">TRAMO</span>
+            <span id="hud-sector" class="gt-meta-val">1/7</span>
+          </div>
+        </div>
+        <div id="hud-leaderboard" class="gt-leaderboard"></div>
+      </div>
+
+      <!-- Top-Center: Rear-View Mirror Frame (matches WebGL scissor viewport!) -->
+      <div class="gt-mirror-bezel">
+        <span class="mirror-tag">RETROVISOR</span>
+      </div>
+
+      <!-- Top-Right: Track Minimap + Quick Controls -->
+      <div class="gt-topright">
+        <canvas id="minimap-canvas" width="120" height="92" class="minimap-canvas"></canvas>
+        <div class="gt-quick-btns">
+          <button id="btn-cam" type="button" class="gt-icon-btn">🎥 TRASERA</button>
+          <button id="btn-reset" type="button" class="gt-icon-btn" aria-label="Pista">↺</button>
+          <button id="btn-mute" type="button" class="gt-icon-btn" aria-label="Audio">🔊</button>
+          <button id="btn-pause" type="button" class="gt-icon-btn" aria-label="Pausa">❚❚</button>
+        </div>
+      </div>
+
+      <!-- Bottom-Center: GT7 Dual-Dial Analog + Digital Telemetry Cluster -->
+      <div class="gt-dash-cluster">
+        <!-- Left Analog Speedometer -->
+        <div class="gt-dial-wrap">
+          <svg viewBox="0 0 120 88" class="gt-dial-svg">
+            <path
+              d="M 16 76 A 46 46 0 1 1 104 76"
+              fill="none"
+              stroke="rgba(255,255,255,0.2)"
+              stroke-width="6"
+              stroke-linecap="round"
+            />
+            <path
+              d="M 16 76 A 46 46 0 1 1 104 76"
+              fill="none"
+              stroke="rgba(255,255,255,0.55)"
+              stroke-width="6"
+              stroke-dasharray="2 10.5"
+            />
+            <text x="20" y="72" class="dial-txt">0</text>
+            <text x="27" y="40" class="dial-txt">80</text>
+            <text x="53" y="25" class="dial-txt">160</text>
+            <text x="82" y="40" class="dial-txt">240</text>
+            <text x="88" y="72" class="dial-txt">300</text>
+            <g id="needle-speed" transform="rotate(-118 60 64)">
+              <line x1="60" y1="64" x2="60" y2="20" stroke="#f8fafc" stroke-width="2.6" stroke-linecap="round" />
+            </g>
+            <circle cx="60" cy="64" r="4.5" fill="#e2e8f0" />
+            <text x="60" y="82" text-anchor="middle" class="dial-unit">KM/H</text>
+          </svg>
+        </div>
+
+        <!-- Center Trapezoid Pod: Shift Bar + Speed + Gear + Pedals -->
+        <div class="gt-center-pod">
+          <div class="gt-shift-track">
+            <div id="hud-shift-fill" class="gt-shift-fill"></div>
+          </div>
+          <div class="gt-digital-row">
+            <div class="gt-spd-col">
+              <span id="hud-speed" class="gt-spd-digits">0</span>
+              <span class="gt-spd-unit">KM/H</span>
+            </div>
+            <span id="hud-gear" class="gt-gear-digit">1</span>
+          </div>
+          <div class="gt-telemetry-row">
+            <div class="pedal-meter">
+              <div id="bar-brake" class="pedal-fill brake-fill"></div>
+            </div>
+            <div class="gforce-arc">
+              <div id="gforce-dot" class="gforce-dot"></div>
+            </div>
+            <div class="pedal-meter">
+              <div id="bar-gas" class="pedal-fill gas-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Analog Tachometer (RPM) -->
+        <div class="gt-dial-wrap">
+          <svg viewBox="0 0 120 88" class="gt-dial-svg">
+            <path
+              d="M 16 76 A 46 46 0 1 1 104 76"
+              fill="none"
+              stroke="rgba(255,255,255,0.2)"
+              stroke-width="6"
+              stroke-linecap="round"
+            />
+            <!-- Redline zone arc -->
+            <path
+              d="M 88 28 A 46 46 0 0 1 104 76"
+              fill="none"
+              stroke="#ef4444"
+              stroke-width="6.5"
+              stroke-linecap="round"
+            />
+            <text x="22" y="72" class="dial-txt">0</text>
+            <text x="29" y="40" class="dial-txt">3</text>
+            <text x="57" y="25" class="dial-txt">5</text>
+            <text x="83" y="40" class="dial-txt dial-red">7</text>
+            <text x="92" y="72" class="dial-txt dial-red">9</text>
+            <g id="needle-rpm" transform="rotate(-118 60 64)">
+              <line x1="60" y1="64" x2="60" y2="20" stroke="#f43f5e" stroke-width="2.6" stroke-linecap="round" />
+            </g>
+            <circle cx="60" cy="64" r="4.5" fill="#f43f5e" />
+            <text x="60" y="82" text-anchor="middle" class="dial-unit">RPM x1000</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Ergonomic Multi-Touch Controls at Bottom Corners -->
+      <div id="steer-zone" class="touch-left">
+        <button id="btn-left" type="button" class="touch-btn steer-btn" aria-label="Girar a la izquierda">‹</button>
+        <button id="btn-right" type="button" class="touch-btn steer-btn" aria-label="Girar a la derecha">›</button>
+      </div>
+      <div class="touch-right">
+        <button id="btn-handbrake" type="button" class="touch-btn hb-btn">FRENO<br />MANO</button>
+        <button id="btn-brake" type="button" class="touch-btn brake-btn">FRENAR</button>
+        <button id="btn-gas" type="button" class="touch-btn gas-btn">ACELERAR</button>
+      </div>
+    </div>
+
+    <div id="map-loading-pill" class="map-loading-pill hidden">
+      <span class="loading-spinner" aria-hidden="true"></span>
+      <span id="map-loading-txt">CARGANDO MAPA 3D...</span>
+    </div>
+
+    <div id="countdown-overlay" class="countdown-overlay hidden">
+      <span id="countdown-text" class="countdown-text">3</span>
+    </div>
+
+    <div id="pause-overlay" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-eyebrow">EVENTO EN PAUSA</div>
+        <h2 class="modal-title">Pausa</h2>
+        <div class="modal-actions">
+          <button id="btn-resume" type="button" class="btn-primary">Continuar</button>
+          <button id="btn-restart-pause" type="button" class="btn-secondary">Reiniciar</button>
+          <button id="btn-menu-pause" type="button" class="btn-ghost">Volver al menú</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="finish-overlay" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div id="finish-medal" class="finish-medal medal-finish">P4 · META</div>
+        <h2 id="finish-title" class="modal-title">Evento finalizado</h2>
+        <div class="finish-grid">
+          <div class="finish-stat">
+            <span class="stat-lbl">POSICIÓN</span>
+            <span id="finish-pos" class="stat-val">P4 / 6</span>
+          </div>
+          <div class="finish-stat">
+            <span class="stat-lbl">TIEMPO</span>
+            <span id="finish-time" class="stat-val">00:00.000</span>
+          </div>
+          <div class="finish-stat">
+            <span class="stat-lbl">RÉCORD</span>
+            <span id="finish-best" class="stat-val">00:00.000</span>
+          </div>
+          <div class="finish-stat">
+            <span class="stat-lbl">VELOCIDAD MÁX.</span>
+            <span id="finish-max-speed" class="stat-val">0 KM/H</span>
+          </div>
+        </div>
+        <div class="modal-actions row-actions">
+          <button id="btn-replay" type="button" class="btn-primary">Repetir</button>
+          <button id="btn-next-stage" type="button" class="btn-secondary">Siguiente pista</button>
+          <button id="btn-menu-finish" type="button" class="btn-ghost">Menú</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="models-data.js"></script>
+    <script src="maps/maps-meta.js"></script>
+    <script defer src="bundle.js"></script>
+  </body>
+</html>
